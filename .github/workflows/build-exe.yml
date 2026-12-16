@@ -45,25 +45,12 @@ jobs:
           $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
           $separator = [IO.Path]::DirectorySeparatorChar
           $repoPrefix = $repoRoot.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + $separator
-
-          if ([string]::IsNullOrWhiteSpace($env:SCRIPT_PATH)) {
-            throw 'SCRIPT_PATH is empty. Choose a .ps1 file inside the repository.'
-          }
-          if ([IO.Path]::IsPathRooted($env:SCRIPT_PATH)) {
-            throw 'Use a repository-relative script path, such as input/Matrix.ps1.'
-          }
-
+          if ([string]::IsNullOrWhiteSpace($env:SCRIPT_PATH)) { throw 'SCRIPT_PATH is empty.' }
+          if ([IO.Path]::IsPathRooted($env:SCRIPT_PATH)) { throw 'Use a repository-relative .ps1 path.' }
           $scriptPath = [IO.Path]::GetFullPath((Join-Path $repoRoot $env:SCRIPT_PATH))
-          if (-not $scriptPath.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-            throw 'The script path must stay inside this repository.'
-          }
-          if ([IO.Path]::GetExtension($scriptPath) -ne '.ps1' -or -not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-            throw "The selected .ps1 file does not exist inside this repository: $scriptPath"
-          }
-          if ($env:OUTPUT_NAME -notmatch '^[A-Za-z0-9_-]{1,60}$') {
-            throw 'Output name may contain only letters, numbers, underscores, and hyphens.'
-          }
-
+          if (-not $scriptPath.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'The script path must stay inside this repository.' }
+          if ([IO.Path]::GetExtension($scriptPath) -ne '.ps1' -or -not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "The selected .ps1 file does not exist: $scriptPath" }
+          if ($env:OUTPUT_NAME -notmatch '^[A-Za-z0-9_-]{1,60}$') { throw 'Invalid output name.' }
           New-Item -ItemType Directory -Force (Join-Path $repoRoot 'build') | Out-Null
           "SCRIPT_PATH=$scriptPath" >> $env:GITHUB_ENV
           "OUTPUT_NAME=$($env:OUTPUT_NAME)" >> $env:GITHUB_ENV
@@ -77,9 +64,7 @@ jobs:
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name ps2exe -Scope CurrentUser -Force -AllowClobber
           Import-Module ps2exe -Force
-          if (-not (Get-Command Invoke-PS2EXE -ErrorAction SilentlyContinue)) {
-            throw 'PS2EXE did not load correctly.'
-          }
+          if (-not (Get-Command Invoke-PS2EXE -ErrorAction SilentlyContinue)) { throw 'PS2EXE did not load correctly.' }
 
       - name: Convert PowerShell script to EXE
         shell: pwsh
@@ -88,15 +73,13 @@ jobs:
           $exePath = Join-Path $env:GITHUB_WORKSPACE ("build/{0}.exe" -f $env:OUTPUT_NAME)
           $iconPath = Join-Path $env:GITHUB_WORKSPACE 'build/Matrix.ico'
           Invoke-PS2EXE -inputFile $env:SCRIPT_PATH -outputFile $exePath -iconFile $iconPath -noConsole:$false
-          if (-not (Test-Path -LiteralPath $exePath) -or (Get-Item -LiteralPath $exePath).Length -le 0) {
-            throw 'EXE build failed or produced an empty file.'
-          }
+          if (-not (Test-Path -LiteralPath $exePath) -or (Get-Item -LiteralPath $exePath).Length -le 0) { throw 'EXE build failed or produced an empty file.' }
           Get-Item -LiteralPath $exePath | Format-List FullName, Length
 
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
+          name: windows-exe-v4
           path: |
             build/${{ github.event.inputs.output_name || 'Matrix' }}.exe
             build/Matrix.ico

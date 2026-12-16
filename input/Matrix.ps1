@@ -1,5 +1,5 @@
 # MATRIX ACCESS TERMINAL
-$ErrorActionPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'Stop'
 $Host.UI.RawUI.WindowTitle = 'MATRIX // ACCESS TERMINAL'
 
 if (-not ('MatrixKeyboard' -as [type])) {
@@ -20,12 +20,12 @@ function Write-Banner {
     Clear-Host
     Write-Host ''
     Write-Host '  __  __    _  _____ ____  ___  __' -ForegroundColor Green
-    Write-Host ' |  \\/  |  / \\|_   _|  _ \\| \\ \\/ /' -ForegroundColor Green
-    Write-Host ' | |\\/| | / _ \\ | | | |_) |  \\  / ' -ForegroundColor Green
+    Write-Host ' |  \/  |  / \\|_   _|  _ \\| \\ \/ /' -ForegroundColor Green
+    Write-Host ' | |\/| | / _ \\ | | | |_) |  \\  / ' -ForegroundColor Green
     Write-Host ' | |  | |/ ___ \\| | |  _ <  /  \\ ' -ForegroundColor Green
     Write-Host ' |_|  |_/_/   \\_\\_| |_| \\_\\/_/\\_\\' -ForegroundColor Green
     Write-Host ''
-    Write-Host '             ACCESS TERMINAL v3.0' -ForegroundColor Cyan
+    Write-Host '             ACCESS TERMINAL v4.0' -ForegroundColor Cyan
     Write-Host '  ------------------------------------------------' -ForegroundColor DarkGreen
     Write-Host ''
 }
@@ -115,7 +115,7 @@ function Wait-TerminalInput {
             if ($pressed.Key -eq [ConsoleKey]::D4 -or $pressed.Key -eq [ConsoleKey]::NumPad4) { return 'ACCESS' }
             if ($pressed.Key -eq [ConsoleKey]::D5 -or $pressed.Key -eq [ConsoleKey]::NumPad5) { return 'RAIN' }
         }
-        Start-Sleep -Milliseconds 20
+        Start-Sleep -Milliseconds 10
     }
 }
 while ($true) {
@@ -127,8 +127,7 @@ while ($true) {
         'SCAN'    { Invoke-Sequence 'SYSTEM SCAN' @('Initializing scan interface...','Indexing system nodes...','Reviewing status matrix...','Scan sequence complete.') }
         'TRACE'   { Invoke-Sequence 'NETWORK TRACE' @('Opening network map...','Resolving route nodes...','Mapping connection path...','Trace sequence complete.') }
         'DECRYPT' { Invoke-Sequence 'DECRYPT SEQUENCE' @('Loading encrypted sequence...','Applying key matrix...','Rebuilding data blocks...','Decryption sequence complete.') }
-        'ACCESS'  { Show-Result 'ACCESS CONTROL' 'CTRL = GRANTED
-SHIFT = DENIED' Cyan }
+        'ACCESS'  { Show-Result 'ACCESS CONTROL' "CTRL = GRANTED`nSHIFT = DENIED" Cyan }
         'RAIN'    { Show-MatrixRain }
         'QUIT'    { Clear-Host; Write-Host '  SESSION CLOSED.' -ForegroundColor Green; break }
     }

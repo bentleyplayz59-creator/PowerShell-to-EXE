@@ -4,20 +4,18 @@ A GitHub Actions-based PowerShell script packager. It builds Windows executables
 
 Pillow generates the custom Matrix-style Windows icon. PS2EXE packages the selected PowerShell script.
 
-## MATRIX Access Terminal
-
-The included `input/Matrix.ps1` has a keyboard-driven terminal interface:
+## MATRIX Access Terminal v4.0
 
 - **1** — System scan sequence
 - **2** — Network trace sequence
-- **3** — Decryption sequence
+- **3** — Decrypt sequence
 - **4** — Access control
 - **5** — Matrix rain
 - **Ctrl** — Access granted
 - **Shift** — Access denied
 - **Q** — Quit
 
-Ctrl and Shift are detected directly from the Windows keyboard state, so they work when pressed by themselves.
+The interface contains no simulation-mode banner or fictional-system notices. The Ctrl and Shift shortcuts are polled using the Windows keyboard-state API while the terminal menu is active.
 
 ## Build an EXE
 
@@ -25,7 +23,7 @@ Ctrl and Shift are detected directly from the Windows keyboard state, so they wo
 2. Open **Actions** and select **Build PowerShell EXE**.
 3. Select **Run workflow**.
 4. Enter the script path and output name.
-5. Download the `windows-exe` artifact after the run succeeds.
+5. Download the `windows-exe-v4` artifact after the run succeeds.
 
 The artifact contains the EXE and its generated ICO file.
 
