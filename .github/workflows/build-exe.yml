@@ -1,6 +1,9 @@
 name: Build PowerShell EXE
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       script_path:
@@ -36,19 +39,19 @@ jobs:
       - name: Validate inputs and prepare build folder
         shell: pwsh
         env:
-          SCRIPT_PATH: ${{ inputs.script_path }}
-          OUTPUT_NAME: ${{ inputs.output_name }}
+          SCRIPT_PATH: ${{ inputs.script_path || 'input/Matrix.ps1' }}
+          OUTPUT_NAME: ${{ inputs.output_name || 'Matrix' }}
         run: |
           if ([IO.Path]::IsPathRooted($env:SCRIPT_PATH)) {
             throw 'Use a repository-relative script path, such as input/Matrix.ps1.'
           }
-          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\') + '\'
+          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\\') + '\\'
           $scriptPath = [IO.Path]::GetFullPath((Join-Path $repoRoot $env:SCRIPT_PATH))
           if (-not $scriptPath.StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {
             throw 'The script path must stay inside this repository.'
           }
           if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf) -or [IO.Path]::GetExtension($scriptPath) -ne '.ps1') {
-            throw 'The selected .ps1 file does not exist inside the repository.'
+            throw 'The selected .ps1 file does not exist inside this repository.'
           }
           if ($env:OUTPUT_NAME -notmatch '^[A-Za-z0-9_-]{1,60}$') {
             throw 'Output name may contain only letters, numbers, underscores, and hyphens.'
@@ -87,7 +90,7 @@ jobs:
         with:
           name: windows-exe
           path: |
-            build/${{ inputs.output_name }}.exe
+            build/${{ inputs.output_name || 'Matrix' }}.exe
             build/Matrix.ico
           if-no-files-found: error
           retention-days: 14
