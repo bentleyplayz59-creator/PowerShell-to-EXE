@@ -16,7 +16,8 @@ on:
 
 permissions:
   contents: read
- njobs:
+
+jobs:
   build:
     name: Build Windows executable
     runs-on: windows-latest
@@ -38,10 +39,13 @@ permissions:
           SCRIPT_PATH: ${{ inputs.script_path }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: |
-          $scriptPath = [IO.Path]::GetFullPath($env:SCRIPT_PATH)
-          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
+          if ([IO.Path]::IsPathRooted($env:SCRIPT_PATH)) {
+            throw 'Use a repository-relative script path, such as input/Matrix.ps1.'
+          }
+          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\') + '\'
+          $scriptPath = [IO.Path]::GetFullPath((Join-Path $repoRoot $env:SCRIPT_PATH))
           if (-not $scriptPath.StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {
-            throw 'The script path must be inside this repository.'
+            throw 'The script path must stay inside this repository.'
           }
           if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf) -or [IO.Path]::GetExtension($scriptPath) -ne '.ps1') {
             throw 'The selected .ps1 file does not exist inside the repository.'
