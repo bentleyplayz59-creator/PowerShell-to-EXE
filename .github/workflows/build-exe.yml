@@ -39,24 +39,32 @@ jobs:
       - name: Validate inputs and prepare build folder
         shell: pwsh
         env:
-          SCRIPT_PATH: ${{ inputs.script_path || 'input/Matrix.ps1' }}
-          OUTPUT_NAME: ${{ inputs.output_name || 'Matrix' }}
+          SCRIPT_PATH: ${{ github.event.inputs.script_path || 'input/Matrix.ps1' }}
+          OUTPUT_NAME: ${{ github.event.inputs.output_name || 'Matrix' }}
         run: |
+          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
+          $separator = [IO.Path]::DirectorySeparatorChar
+          $repoPrefix = $repoRoot.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + $separator
+
+          if ([string]::IsNullOrWhiteSpace($env:SCRIPT_PATH)) {
+            throw 'SCRIPT_PATH is empty. Choose a .ps1 file inside the repository.'
+          }
           if ([IO.Path]::IsPathRooted($env:SCRIPT_PATH)) {
             throw 'Use a repository-relative script path, such as input/Matrix.ps1.'
           }
-          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\\') + '\\'
+
           $scriptPath = [IO.Path]::GetFullPath((Join-Path $repoRoot $env:SCRIPT_PATH))
-          if (-not $scriptPath.StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {
+          if (-not $scriptPath.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) {
             throw 'The script path must stay inside this repository.'
           }
-          if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf) -or [IO.Path]::GetExtension($scriptPath) -ne '.ps1') {
-            throw 'The selected .ps1 file does not exist inside this repository.'
+          if ([IO.Path]::GetExtension($scriptPath) -ne '.ps1' -or -not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+            throw "The selected .ps1 file does not exist inside this repository: $scriptPath"
           }
           if ($env:OUTPUT_NAME -notmatch '^[A-Za-z0-9_-]{1,60}$') {
             throw 'Output name may contain only letters, numbers, underscores, and hyphens.'
           }
-          New-Item -ItemType Directory -Force build | Out-Null
+
+          New-Item -ItemType Directory -Force (Join-Path $repoRoot 'build') | Out-Null
           "SCRIPT_PATH=$scriptPath" >> $env:GITHUB_ENV
           "OUTPUT_NAME=$($env:OUTPUT_NAME)" >> $env:GITHUB_ENV
 
@@ -90,7 +98,7 @@ jobs:
         with:
           name: windows-exe
           path: |
-            build/${{ inputs.output_name || 'Matrix' }}.exe
+            build/${{ github.event.inputs.output_name || 'Matrix' }}.exe
             build/Matrix.ico
           if-no-files-found: error
           retention-days: 14
