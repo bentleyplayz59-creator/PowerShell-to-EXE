@@ -1,0 +1,89 @@
+name: Build PowerShell EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      script_path:
+        description: 'Repository path to the PowerShell script'
+        required: true
+        default: 'input/Matrix.ps1'
+        type: string
+      output_name:
+        description: 'Name for the resulting EXE (without .exe)'
+        required: true
+        default: 'Matrix'
+        type: string
+
+permissions:
+  contents: read
+ njobs:
+  build:
+    name: Build Windows executable
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Validate inputs and prepare build folder
+        shell: pwsh
+        env:
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          $scriptPath = [IO.Path]::GetFullPath($env:SCRIPT_PATH)
+          $repoRoot = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE)
+          if (-not $scriptPath.StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'The script path must be inside this repository.'
+          }
+          if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf) -or [IO.Path]::GetExtension($scriptPath) -ne '.ps1') {
+            throw 'The selected .ps1 file does not exist inside the repository.'
+          }
+          if ($env:OUTPUT_NAME -notmatch '^[A-Za-z0-9_-]{1,60}$') {
+            throw 'Output name may contain only letters, numbers, underscores, and hyphens.'
+          }
+          New-Item -ItemType Directory -Force build | Out-Null
+          "SCRIPT_PATH=$scriptPath" >> $env:GITHUB_ENV
+          "OUTPUT_NAME=$($env:OUTPUT_NAME)" >> $env:GITHUB_ENV
+
+      - name: Generate Pillow application icon
+        run: python tools/create_icon.py
+
+      - name: Install PS2EXE on the temporary runner
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name ps2exe -Scope CurrentUser -Force -AllowClobber
+          Import-Module ps2exe -Force
+          if (-not (Get-Command Invoke-PS2EXE -ErrorAction SilentlyContinue)) {
+            throw 'PS2EXE did not load correctly.'
+          }
+
+      - name: Convert PowerShell script to EXE
+        shell: pwsh
+        run: |
+          Import-Module ps2exe -Force
+          $exePath = Join-Path $env:GITHUB_WORKSPACE ("build/{0}.exe" -f $env:OUTPUT_NAME)
+          $iconPath = Join-Path $env:GITHUB_WORKSPACE 'build/Matrix.ico'
+          Invoke-PS2EXE -inputFile $env:SCRIPT_PATH -outputFile $exePath -iconFile $iconPath -noConsole:$false
+          if (-not (Test-Path -LiteralPath $exePath) -or (Get-Item -LiteralPath $exePath).Length -le 0) {
+            throw 'EXE build failed or produced an empty file.'
+          }
+          Get-Item -LiteralPath $exePath | Format-List FullName, Length
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: |
+            build/${{ inputs.output_name }}.exe
+            build/Matrix.ico
+          if-no-files-found: error
+          retention-days: 14
